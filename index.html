@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待办清单</title>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --card: #22222e;
+    --border: #2e2e3e;
+    --text: #e8e8f0;
+    --text-dim: #8888a0;
+    --accent: #7c6aff;
+    --accent-glow: rgba(124, 106, 255, 0.25);
+    --danger: #ff5c6a;
+    --success: #4ecf8b;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px 80px;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+  .header p {
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  /* Input Area */
+  .input-area {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .input-area input {
+    flex: 1;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-area input::placeholder { color: var(--text-dim); }
+  .input-area input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  .input-area button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    padding: 0 22px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+    white-space: nowrap;
+  }
+  .input-area button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .input-area button:active { transform: scale(0.97); }
+
+  /* Filters */
+  .filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 18px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 4px;
+  }
+  .filters button {
+    flex: 1;
+    padding: 9px 0;
+    background: transparent;
+    border: none;
+    border-radius: 9px;
+    color: var(--text-dim);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .filters button.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  .filters button:not(.active):hover { color: var(--text); }
+
+  /* Stats */
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .stats .clear-btn {
+    background: none;
+    border: none;
+    color: var(--danger);
+    font-size: 13px;
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+  }
+  .stats .clear-btn:hover { opacity: 1; }
+  .stats .clear-btn:disabled { opacity: 0.3; cursor: default; }
+
+  /* Todo List */
+  .todo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    transition: all 0.25s;
+    animation: slideIn 0.3s ease;
+  }
+  .todo-item:hover {
+    border-color: rgba(124, 106, 255, 0.3);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+  .todo-item.completed { opacity: 0.55; }
+  .todo-item.completed .todo-text { text-decoration: line-through; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Checkbox */
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .checkbox:hover { border-color: var(--accent); }
+  .checkbox.checked {
+    background: var(--success);
+    border-color: var(--success);
+  }
+  .checkbox.checked::after {
+    content: '✓';
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /* Todo Text */
+  .todo-text {
+    flex: 1;
+    font-size: 15px;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
+  /* Edit Input */
+  .todo-edit-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  /* Actions */
+  .todo-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .todo-item:hover .todo-actions { opacity: 1; }
+  .todo-actions button {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 16px;
+    transition: all 0.15s;
+  }
+  .todo-actions button:hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .todo-actions .delete-btn:hover { color: var(--danger); }
+
+  /* Empty State */
+  .empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-dim);
+  }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty p { font-size: 15px; }
+
+  /* Drag handle */
+  .drag-handle {
+    cursor: grab;
+    color: var(--text-dim);
+    opacity: 0;
+    transition: opacity 0.2s;
+    font-size: 14px;
+    user-select: none;
+  }
+  .todo-item:hover .drag-handle { opacity: 0.5; }
+  .drag-handle:active { cursor: grabbing; }
+  .todo-item.dragging {
+    opacity: 0.5;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .todo-actions { opacity: 1; }
+    .drag-handle { opacity: 0.5; }
+    body { padding: 24px 12px 60px; }
+    .header h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>📝 待办清单</h1>
+    <p id="dateDisplay"></p>
+  </div>
+
+  <div class="input-area">
+    <input type="text" id="todoInput" placeholder="添加新的待办事项…" maxlength="200" />
+    <button id="addBtn">添加</button>
+  </div>
+
+  <div class="filters">
+    <button class="active" data-filter="all">全部</button>
+    <button data-filter="active">待完成</button>
+    <button data-filter="completed">已完成</button>
+  </div>
+
+  <div class="stats">
+    <span id="statsText"></span>
+    <button class="clear-btn" id="clearBtn" disabled>清除已完成</button>
+  </div>
+
+  <div class="todo-list" id="todoList"></div>
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'todo-app-data';
+  let todos = [];
+  let currentFilter = 'all';
+  let editingId = null;
+
+  // ─── Persistence ───
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) todos = JSON.parse(raw);
+    } catch(e) { todos = []; }
+  }
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  }
+
+  // ─── Render ───
+  function render() {
+    const list = document.getElementById('todoList');
+    const filtered = todos.filter(t => {
+      if (currentFilter === 'active') return !t.done;
+      if (currentFilter === 'completed') return t.done;
+      return true;
+    });
+
+    const total = todos.length;
+    const done = todos.filter(t => t.done).length;
+    const active = total - done;
+
+    document.getElementById('statsText').textContent =
+      total === 0 ? '暂无待办' : `共 ${total} 项，${done} 项已完成，${active} 项待完成`;
+    document.getElementById('clearBtn').disabled = done === 0;
+
+    if (filtered.length === 0) {
+      const msg = currentFilter === 'all' ? '添加你的第一个待办事项吧'
+                : currentFilter === 'active' ? '没有待完成的事项 🎉'
+                : '还没有已完成的事项';
+      list.innerHTML = `<div class="empty"><div class="icon">${currentFilter === 'active' && total > 0 ? '🎉' : '📋'}</div><p>${msg}</p></div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(todo => `
+      <div class="todo-item ${todo.done ? 'completed' : ''}" data-id="${todo.id}" draggable="true">
+        <span class="drag-handle">⠿</span>
+        <div class="checkbox ${todo.done ? 'checked' : ''}" data-action="toggle"></div>
+        ${editingId === todo.id
+          ? `<input class="todo-edit-input" data-action="edit-input" value="${escapeHtml(todo.text)}" />`
+          : `<span class="todo-text">${escapeHtml(todo.text)}</span>`
+        }
+        <div class="todo-actions">
+          ${editingId === todo.id
+            ? `<button data-action="save-edit" title="保存">💾</button>
+               <button data-action="cancel-edit" title="取消">✖</button>`
+            : `<button data-action="edit" title="编辑">✏️</button>
+               <button data-action="delete" class="delete-btn" title="删除">🗑️</button>`
+          }
+        </div>
+      </div>
+    `).join('');
+
+    // Focus edit input
+    if (editingId) {
+      const input = list.querySelector('.todo-edit-input');
+      if (input) { input.focus(); input.selectionStart = input.value.length; }
+    }
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ─── Actions ───
+  function addTodo(text) {
+    text = text.trim();
+    if (!text) return;
+    todos.unshift({ id: Date.now(), text, done: false });
+    save(); render();
+  }
+
+  function toggleTodo(id) {
+    const t = todos.find(t => t.id === id);
+    if (t) t.done = !t.done;
+    save(); render();
+  }
+
+  function deleteTodo(id) {
+    todos = todos.filter(t => t.id !== id);
+    save(); render();
+  }
+
+  function startEdit(id) {
+    editingId = id;
+    render();
+  }
+
+  function saveEdit(id) {
+    const input = document.querySelector('.todo-edit-input');
+    if (!input) return;
+    const text = input.value.trim();
+    if (text) {
+      const t = todos.find(t => t.id === id);
+      if (t) t.text = text;
+    }
+    editingId = null;
+    save(); render();
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    render();
+  }
+
+  function clearCompleted() {
+    todos = todos.filter(t => !t.done);
+    save(); render();
+  }
+
+  // ─── Drag & Drop ───
+  let dragSrcId = null;
+
+  function handleDragStart(e) {
+    const item = e.target.closest('.todo-item');
+    if (!item) return;
+    dragSrcId = Number(item.dataset.id);
+    item.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const item = e.target.closest('.todo-item');
+    if (item) item.style.borderTop = '2px solid var(--accent)';
+  }
+
+  function handleDragLeave(e) {
+    const item = e.target.closest('.todo-item');
+    if (item) item.style.borderTop = '';
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    const item = e.target.closest('.todo-item');
+    if (!item) return;
+    item.style.borderTop = '';
+    const targetId = Number(item.dataset.id);
+    if (dragSrcId === targetId) return;
+
+    const srcIdx = todos.findIndex(t => t.id === dragSrcId);
+    const tgtIdx = todos.findIndex(t => t.id === targetId);
+    if (srcIdx < 0 || tgtIdx < 0) return;
+
+    const [moved] = todos.splice(srcIdx, 1);
+    todos.splice(tgtIdx, 0, moved);
+    save(); render();
+  }
+
+  function handleDragEnd(e) {
+    document.querySelectorAll('.todo-item').forEach(el => {
+      el.classList.remove('dragging');
+      el.style.borderTop = '';
+    });
+  }
+
+  // ─── Events ───
+  document.getElementById('addBtn').addEventListener('click', () => {
+    const input = document.getElementById('todoInput');
+    addTodo(input.value);
+    input.value = '';
+    input.focus();
+  });
+
+  document.getElementById('todoInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      addTodo(e.target.value);
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('todoList').addEventListener('click', e => {
+    const item = e.target.closest('.todo-item');
+    if (!item) return;
+    const id = Number(item.dataset.id);
+    const action = e.target.dataset.action;
+
+    if (action === 'toggle') toggleTodo(id);
+    else if (action === 'delete') deleteTodo(id);
+    else if (action === 'edit') startEdit(id);
+    else if (action === 'save-edit') saveEdit(id);
+    else if (action === 'cancel-edit') cancelEdit();
+  });
+
+  document.getElementById('todoList').addEventListener('keydown', e => {
+    if (e.target.classList.contains('todo-edit-input')) {
+      const item = e.target.closest('.todo-item');
+      const id = Number(item.dataset.id);
+      if (e.key === 'Enter') saveEdit(id);
+      if (e.key === 'Escape') cancelEdit();
+    }
+  });
+
+  document.getElementById('todoList').addEventListener('dragstart', handleDragStart);
+  document.getElementById('todoList').addEventListener('dragover', handleDragOver);
+  document.getElementById('todoList').addEventListener('dragleave', handleDragLeave);
+  document.getElementById('todoList').addEventListener('drop', handleDrop);
+  document.getElementById('todoList').addEventListener('dragend', handleDragEnd);
+
+  // Filters
+  document.querySelector('.filters').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-filter]');
+    if (!btn) return;
+    currentFilter = btn.dataset.filter;
+    document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', clearCompleted);
+
+  // ─── Date Display ───
+  function updateDate() {
+    const now = new Date();
+    const days = ['日','一','二','三','四','五','六'];
+    document.getElementById('dateDisplay').textContent =
+      `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 星期${days[now.getDay()]}`;
+  }
+
+  // ─── Init ───
+  updateDate();
+  load();
+  render();
+})();
+</script>
+
+</body>
+</html>
